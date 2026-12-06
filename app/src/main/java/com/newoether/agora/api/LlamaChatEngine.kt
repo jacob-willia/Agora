@@ -109,6 +109,8 @@ class LlamaChatEngine(
     val nThreads: Int = com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS,
     val kvCacheType: String = com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE,
     val gpuLayers: Int = com.newoether.agora.data.DEFAULT_LOCAL_GPU_LAYERS,
+    /** Disk prompt cache file restored on load and refreshed after a cold read; blank disables it. */
+    val promptCachePath: String = "",
 ) : Closeable {
     companion object {
         private const val TAG = "LlamaChatEngine"
@@ -126,7 +128,7 @@ class LlamaChatEngine(
     private val lock = ReentrantReadWriteLock()
 
     private external fun nativeChatLoadModel(
-        path: String, nCtx: Int, nThreads: Int, kvCacheType: String, gpuLayers: Int,
+        path: String, nCtx: Int, nThreads: Int, kvCacheType: String, gpuLayers: Int, promptCachePath: String,
     ): Long
     private external fun nativeChatGetTemplate(handle: Long): String?
     private external fun nativeChatApplyTemplate(
@@ -163,7 +165,7 @@ class LlamaChatEngine(
         }
         lock.writeLock().lock()
         try {
-            nativeHandle = nativeChatLoadModel(modelPath, nCtx, nThreads, kvCacheType, gpuLayers)
+            nativeHandle = nativeChatLoadModel(modelPath, nCtx, nThreads, kvCacheType, gpuLayers, promptCachePath)
             if (nativeHandle == 0L) {
                 DebugLog.e(TAG, "Failed to load model")
                 return false

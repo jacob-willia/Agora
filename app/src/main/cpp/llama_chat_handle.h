@@ -23,6 +23,8 @@ struct ChatHandle {
     std::vector<llama_token> decoded_tokens;
     std::vector<llama_token> parked_tokens;
     llama_seq_id active_seq = 0;
+    // Disk copy of a cold-read prompt (system prompt + tools), restored on the next load. Empty: off.
+    std::string prompt_cache_path;
     mtmd_context * mtmd_ctx = nullptr;  // multimodal context (for vision models)
 };
 

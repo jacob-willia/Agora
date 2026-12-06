@@ -1,5 +1,6 @@
 #include "llama_chat_generation.h"
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 
 namespace agora::chat {
@@ -79,6 +80,45 @@ size_t prepare_text_cache(
     }
     handle->decoded_tokens.resize(retained_prefix);
     return retained_prefix;
+}
+
+size_t restore_prompt_cache(ChatHandle * handle) {
+    if (handle->prompt_cache_path.empty()) return 0;
+    FILE * probe = std::fopen(handle->prompt_cache_path.c_str(), "rb");
+    if (!probe) return 0;
+    std::fclose(probe);
+    std::vector<llama_token> tokens(static_cast<size_t>(llama_n_ctx(handle->ctx)));
+    size_t n_tokens = 0;
+    const size_t read = llama_state_seq_load_file(
+        handle->ctx, handle->prompt_cache_path.c_str(), 0,
+        tokens.data(), tokens.size(), &n_tokens
+    );
+    // A stale, foreign or damaged file is rejected by llama.cpp: start cold and drop it.
+    if (read == 0 || n_tokens == 0 ||
+        llama_memory_seq_pos_max(llama_get_memory(handle->ctx), 0) + 1 !=
+            static_cast<llama_pos>(n_tokens)) {
+        clear_text_cache(handle);
+        std::remove(handle->prompt_cache_path.c_str());
+        return 0;
+    }
+    tokens.resize(n_tokens);
+    handle->decoded_tokens = std::move(tokens);
+    handle->active_seq = 0;
+    return n_tokens;
+}
+
+bool persist_prompt_cache(ChatHandle * handle) {
+    if (handle->prompt_cache_path.empty() || handle->decoded_tokens.empty()) return false;
+    const std::string partial = handle->prompt_cache_path + ".partial";
+    const size_t written = llama_state_seq_save_file(
+        handle->ctx, partial.c_str(), handle->active_seq,
+        handle->decoded_tokens.data(), handle->decoded_tokens.size()
+    );
+    if (written == 0 || std::rename(partial.c_str(), handle->prompt_cache_path.c_str()) != 0) {
+        std::remove(partial.c_str());
+        return false;
+    }
+    return true;
 }
 
 int32_t decode_in_active_slot(

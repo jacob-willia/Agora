@@ -114,8 +114,12 @@ internal object LocalModelRuntime {
     @Volatile
     private var activeChatEngine: LlamaChatEngine? = null
 
-    internal fun initialize(nativeLibraryDir: String) {
+    @Volatile
+    private var promptCacheDirectory: File? = null
+
+    internal fun initialize(nativeLibraryDir: String, promptCacheDir: File? = null) {
         require(nativeLibraryDir.isNotBlank()) { "Native library directory must not be blank" }
+        promptCacheDirectory = promptCacheDir
         val canonicalDirectory = canonicalize(nativeLibraryDir)
         synchronized(lifecycleLock) {
             val currentDirectory = nativeBackendDirectory
@@ -150,6 +154,7 @@ internal object LocalModelRuntime {
             unloadResident()
             val loaded = LlamaChatEngine(
                 identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType, identity.gpuLayers,
+                promptCachePath(identity),
             )
             if (!loaded.load()) {
                 loaded.close()
@@ -261,6 +266,21 @@ internal object LocalModelRuntime {
         }
         resident = null
         DebugLog.d(TAG, "Unloaded resident $description")
+    }
+
+    /**
+     * One disk prompt cache, for the model being loaded: keyed by the model file and KV precision,
+     * which the saved state depends on. Files for any other key are deleted.
+     */
+    private fun promptCachePath(identity: LocalModelIdentity.Chat): String {
+        val directory = promptCacheDirectory ?: return ""
+        val model = File(identity.canonicalPath)
+        val key = "${identity.canonicalPath}|${model.length()}|${model.lastModified()}|${identity.kvCacheType}"
+            .hashCode().toUInt().toString(16)
+        val name = "$key.bin"
+        if (!directory.isDirectory && !directory.mkdirs()) return ""
+        directory.listFiles()?.filter { it.name != name }?.forEach(File::delete)
+        return File(directory, name).path
     }
 
     private fun canonicalize(path: String): String {

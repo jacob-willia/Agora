@@ -30,6 +30,9 @@ using agora::chat::clear_text_cache;
 using agora::chat::prepare_text_cache;
 using agora::chat::decode_in_active_slot;
 using agora::chat::evict_parked_slot;
+using agora::chat::restore_prompt_cache;
+using agora::chat::persist_prompt_cache;
+using agora::chat::PROMPT_CACHE_MIN_TOKENS;
 using agora::chat::token_to_piece;
 using agora::chat::init_chat_sampler;
 using agora::chat::is_preserved_token;
@@ -59,7 +62,7 @@ static ggml_type parse_kv_cache_type(const std::string & value) {
 JNIEXPORT jlong JNICALL
 Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
     JNIEnv * env, jclass /*clazz*/, jstring path, jint n_ctx, jint n_threads_req, jstring kv_type,
-    jint n_gpu_layers) {
+    jint n_gpu_layers, jstring prompt_cache_path) {
 
     std::string path_str;
     if (!read_java_path(env, path, path_str)) return 0;
@@ -149,6 +152,12 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
     }
 
     llama_set_abort_callback(handle->ctx, abort_callback, handle);
+    if (!read_java_path(env, prompt_cache_path, handle->prompt_cache_path)) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        handle->prompt_cache_path.clear();
+    }
+    const size_t restored_tokens = restore_prompt_cache(handle);
+    LOGD("Prompt cache restored: tokens=%zu", restored_tokens);
 
     const auto load_finished = std::chrono::steady_clock::now();
     const auto model_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -414,9 +423,16 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
             env, callback, callbacks, failure.c_str(), input_tokens, generated
         );
     }
-    return report_done(
+    const jint done = report_done(
         env, callback, callbacks, stop_reason, input_tokens, generated
     );
+    // A mostly cold read (system prompt + tools after a load) is saved so the next load skips it.
+    const int32_t processed_tokens = input_tokens - cached_tokens;
+    if (processed_tokens >= PROMPT_CACHE_MIN_TOKENS && cached_tokens < processed_tokens) {
+        const bool saved = persist_prompt_cache(handle);
+        LOGD("Prompt cache saved=%d tokens=%zu", saved ? 1 : 0, handle->decoded_tokens.size());
+    }
+    return done;
 }
 
 JNIEXPORT jboolean JNICALL

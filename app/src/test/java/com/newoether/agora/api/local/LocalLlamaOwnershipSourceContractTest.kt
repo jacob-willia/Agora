@@ -349,6 +349,15 @@ class LocalLlamaOwnershipSourceContractTest {
         assertTrue(chatLoad.contains("ctx_params.kv_unified = true;"))
         assertTrue(text.contains("evict_parked_slot(handle)"))
 
+        // The disk prompt cache is restored on load and saved only after a delivered cold read.
+        assertTrue(chatLoad.contains("restore_prompt_cache(handle)"))
+        val done = text.indexOf("const jint done = report_done(")
+        val persist = text.indexOf("persist_prompt_cache(handle)")
+        assertTrue(done >= 0 && persist > done)
+        assertTrue(text.contains("processed_tokens >= PROMPT_CACHE_MIN_TOKENS"))
+        val generation = mainCppSource("llama_chat_generation.cpp")
+        assertTrue(generation.contains("std::rename(partial.c_str(), handle->prompt_cache_path.c_str())"))
+
         val capacityCheck = text.indexOf("n_tokens + min_generation_room > n_ctx")
         val cacheMutation = text.indexOf("prepare_text_cache(handle, tokens)")
         assertTrue(capacityCheck >= 0 && cacheMutation > capacityCheck)

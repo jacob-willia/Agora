@@ -26,6 +26,15 @@ int32_t decode_in_active_slot(
 
 bool evict_parked_slot(ChatHandle * handle);
 
+// Prompts whose cold read processed at least this many tokens are saved to the disk cache.
+static constexpr int32_t PROMPT_CACHE_MIN_TOKENS = 256;
+
+// Loads the disk prompt cache into slot 0 of a fresh context. Returns the restored token count.
+size_t restore_prompt_cache(ChatHandle * handle);
+
+// Atomically writes the active slot's KV state and tokens to the disk prompt cache.
+bool persist_prompt_cache(ChatHandle * handle);
+
 bool token_to_piece(
     const llama_vocab * vocab,
     llama_token token,
