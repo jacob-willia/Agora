@@ -28,6 +28,8 @@ using agora::chat::CALLBACK_TOKEN_BATCH;
 using agora::chat::CALLBACK_BYTE_BATCH;
 using agora::chat::clear_text_cache;
 using agora::chat::prepare_text_cache;
+using agora::chat::decode_in_active_slot;
+using agora::chat::evict_parked_slot;
 using agora::chat::token_to_piece;
 using agora::chat::init_chat_sampler;
 using agora::chat::is_preserved_token;
@@ -113,6 +115,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
     // models (#53). 512 is llama.cpp's own default and prefill is chunked to match; on-device
     // prompt-eval throughput is unaffected because it is compute-bound well below 512 tokens.
     ctx_params.n_batch = std::min(512, n_ctx);
+    // Two prompt-cache slots share one unified KV buffer of n_ctx cells (no extra memory), so a
+    // title request can run beside a cached conversation instead of evicting it.
+    ctx_params.n_seq_max = 2;
+    ctx_params.kv_unified = true;
     // Thread count comes from Local settings. Decode is bandwidth-bound and ggml's spin-wait
     // barrier makes 8 threads slower than 4 on heterogeneous SoCs, so more is not always better;
     // the caller picks the value. 0 or negative falls back to a core-count heuristic.
@@ -243,8 +249,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
             return report_done(env, callback, callbacks, "cancelled", input_tokens, 0);
         }
         const int32_t chunk = std::min(n_batch, n_tokens - off);
-        llama_batch batch = llama_batch_get_one(tokens.data() + off, chunk);
-        const int32_t decode_result = llama_decode(handle->ctx, batch);
+        const int32_t decode_result = decode_in_active_slot(handle, tokens.data() + off, chunk);
         if (decode_result != 0) {
             const bool was_cancelled =
                 handle->cancelled.load(std::memory_order_relaxed);
@@ -275,7 +280,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
          (long long)prefill_ms);
 
     const int32_t context_after_prefill =
-        llama_memory_seq_pos_max(llama_get_memory(handle->ctx), 0) + 1;
+        static_cast<int32_t>(handle->decoded_tokens.size());
     const int32_t remaining_context = std::max(0, n_ctx - context_after_prefill);
     const int32_t generation_limit = std::min(max_tokens, remaining_context);
     const bool context_limited = generation_limit < max_tokens;
@@ -296,7 +301,12 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
             break;
         }
 
-        int32_t n_ctx_used = llama_memory_seq_pos_max(llama_get_memory(handle->ctx), 0) + 1;
+        int32_t n_ctx_used = static_cast<int32_t>(
+            handle->decoded_tokens.size() + handle->parked_tokens.size()
+        );
+        if (n_ctx_used + 1 > n_ctx && evict_parked_slot(handle)) {
+            n_ctx_used = static_cast<int32_t>(handle->decoded_tokens.size());
+        }
         if (n_ctx_used + 1 > n_ctx) {
             LOGD("Context full at %d tokens", generated);
             stop_reason = "context_full";
@@ -320,8 +330,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
             break;
         }
 
-        llama_batch single = llama_batch_get_one(&new_token_id, 1);
-        const int32_t decode_result = llama_decode(handle->ctx, single);
+        const int32_t decode_result = decode_in_active_slot(handle, &new_token_id, 1);
         if (decode_result != 0) {
             const bool was_cancelled =
                 handle->cancelled.load(std::memory_order_relaxed);

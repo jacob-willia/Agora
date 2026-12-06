@@ -17,6 +17,15 @@ size_t prepare_text_cache(
     const std::vector<llama_token> & prompt_tokens
 );
 
+// Decodes tokens at the end of the active slot. Does not update the token ledger.
+int32_t decode_in_active_slot(
+    ChatHandle * handle,
+    const llama_token * tokens,
+    int32_t n_tokens
+);
+
+bool evict_parked_slot(ChatHandle * handle);
+
 bool token_to_piece(
     const llama_vocab * vocab,
     llama_token token,
