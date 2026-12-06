@@ -69,7 +69,10 @@ class AppContainer(
         }
 
     init {
-        LocalModelRuntime.initialize(application.applicationInfo.nativeLibraryDir)
+        LocalModelRuntime.initialize(
+            application.applicationInfo.nativeLibraryDir,
+            promptCacheDir = java.io.File(application.cacheDir, "llama-prompt-cache"),
+        )
     }
 
     /** App-lifetime scope that backs the shared settings StateFlows.
