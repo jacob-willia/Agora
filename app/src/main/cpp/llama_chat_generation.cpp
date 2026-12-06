@@ -1,21 +1,54 @@
 #include "llama_chat_generation.h"
 #include <algorithm>
+#include <utility>
 
 namespace agora::chat {
 
 static constexpr int32_t PENALTY_LAST_N = 64;
+
+// Below this many shared tokens a request is unrelated to a slot (chat-template boilerplate).
+static constexpr size_t MIN_SHARED_PREFIX = 64;
 
 void clear_text_cache(ChatHandle * handle) {
     if (handle->ctx) {
         llama_memory_clear(llama_get_memory(handle->ctx), true);
     }
     handle->decoded_tokens.clear();
+    handle->parked_tokens.clear();
+    handle->active_seq = 0;
+}
+
+static size_t shared_prefix(
+    const std::vector<llama_token> & cached,
+    const std::vector<llama_token> & prompt_tokens
+) {
+    size_t shared = 0;
+    const size_t comparable = std::min(cached.size(), prompt_tokens.size());
+    while (shared < comparable && cached[shared] == prompt_tokens[shared]) shared++;
+    return shared;
+}
+
+bool evict_parked_slot(ChatHandle * handle) {
+    if (handle->parked_tokens.empty()) return false;
+    llama_memory_seq_rm(llama_get_memory(handle->ctx), 1 - handle->active_seq, -1, -1);
+    handle->parked_tokens.clear();
+    return true;
 }
 
 size_t prepare_text_cache(
     ChatHandle * handle,
     const std::vector<llama_token> & prompt_tokens
 ) {
+    // Serve the request from the slot sharing the longest prefix. A request unrelated to both
+    // goes to the parked (least recently used) slot so the latest conversation survives.
+    const size_t active_shared = shared_prefix(handle->decoded_tokens, prompt_tokens);
+    const size_t parked_shared = shared_prefix(handle->parked_tokens, prompt_tokens);
+    if (parked_shared > active_shared ||
+        (active_shared < MIN_SHARED_PREFIX && parked_shared < MIN_SHARED_PREFIX &&
+         !handle->decoded_tokens.empty())) {
+        std::swap(handle->decoded_tokens, handle->parked_tokens);
+        handle->active_seq = 1 - handle->active_seq;
+    }
     size_t retained_prefix = 0;
     const size_t comparable = std::min(
         handle->decoded_tokens.size(), prompt_tokens.size()
@@ -31,11 +64,12 @@ size_t prepare_text_cache(
     }
 
     llama_memory_t memory = llama_get_memory(handle->ctx);
+    const llama_seq_id seq = handle->active_seq;
     const bool removed = llama_memory_seq_rm(
-        memory, 0, static_cast<llama_pos>(retained_prefix), -1
+        memory, seq, static_cast<llama_pos>(retained_prefix), -1
     );
-    const llama_pos pos_min = llama_memory_seq_pos_min(memory, 0);
-    const llama_pos pos_max = llama_memory_seq_pos_max(memory, 0);
+    const llama_pos pos_min = llama_memory_seq_pos_min(memory, seq);
+    const llama_pos pos_max = llama_memory_seq_pos_max(memory, seq);
     const bool memory_matches = retained_prefix == 0
         ? pos_max == -1
         : pos_min == 0 && pos_max + 1 == static_cast<llama_pos>(retained_prefix);
@@ -45,6 +79,28 @@ size_t prepare_text_cache(
     }
     handle->decoded_tokens.resize(retained_prefix);
     return retained_prefix;
+}
+
+int32_t decode_in_active_slot(
+    ChatHandle * handle,
+    const llama_token * tokens,
+    int32_t n_tokens
+) {
+    llama_batch batch = llama_batch_init(n_tokens, 0, 1);
+    const llama_pos start = static_cast<llama_pos>(handle->decoded_tokens.size());
+    for (int32_t i = 0; i < n_tokens; i++) {
+        batch.token[i] = tokens[i];
+        batch.pos[i] = start + i;
+        batch.n_seq_id[i] = 1;
+        batch.seq_id[i][0] = handle->active_seq;
+        batch.logits[i] = i == n_tokens - 1;
+    }
+    batch.n_tokens = n_tokens;
+    int32_t result = llama_decode(handle->ctx, batch);
+    // 1 = no KV room: the parked slot is only a cache, so give its cells to the active request.
+    if (result == 1 && evict_parked_slot(handle)) result = llama_decode(handle->ctx, batch);
+    llama_batch_free(batch);
+    return result;
 }
 
 bool token_to_piece(
