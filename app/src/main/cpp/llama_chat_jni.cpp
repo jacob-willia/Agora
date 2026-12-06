@@ -29,6 +29,8 @@ using agora::chat::CALLBACK_BYTE_BATCH;
 using agora::chat::clear_text_cache;
 using agora::chat::prepare_text_cache;
 using agora::chat::decode_in_active_slot;
+using agora::chat::prefill_chunk_size;
+using agora::chat::checkpoint_after_chunk;
 using agora::chat::evict_parked_slot;
 using agora::chat::restore_prompt_cache;
 using agora::chat::persist_prompt_cache;
@@ -152,6 +154,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
     }
 
     llama_set_abort_callback(handle->ctx, abort_callback, handle);
+    // Qwen3.5 and other recurrent/hybrid models cannot trim their state, so they need checkpoints.
+    handle->uses_checkpoints =
+        llama_model_is_recurrent(handle->model) || llama_model_is_hybrid(handle->model);
     if (!read_java_path(env, prompt_cache_path, handle->prompt_cache_path)) {
         if (env->ExceptionCheck()) env->ExceptionClear();
         handle->prompt_cache_path.clear();
@@ -251,13 +256,13 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
     const int32_t n_batch = static_cast<int32_t>(llama_n_batch(handle->ctx));
     int32_t input_tokens = cached_tokens;
     const auto prefill_started = std::chrono::steady_clock::now();
-    for (int32_t off = cached_tokens; off < n_tokens; off += n_batch) {
+    for (int32_t off = cached_tokens, chunk = 0; off < n_tokens; off += chunk) {
         if (handle->cancelled.load(std::memory_order_relaxed)) {
             LOGD("Cancelled during prefill at %d/%d tokens", off, n_tokens);
             common_sampler_free(smpl);
             return report_done(env, callback, callbacks, "cancelled", input_tokens, 0);
         }
-        const int32_t chunk = std::min(n_batch, n_tokens - off);
+        chunk = prefill_chunk_size(handle, off, n_tokens, n_batch);
         const int32_t decode_result = decode_in_active_slot(handle, tokens.data() + off, chunk);
         if (decode_result != 0) {
             const bool was_cancelled =
@@ -278,6 +283,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
         handle->decoded_tokens.insert(
             handle->decoded_tokens.end(), tokens.begin() + off, tokens.begin() + off + chunk
         );
+        checkpoint_after_chunk(handle);
         input_tokens += chunk;
     }
     const auto prefill_finished = std::chrono::steady_clock::now();
