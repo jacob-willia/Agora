@@ -1,8 +1,10 @@
 name: Release GPU offload build
 
+# Every push to release/gpu-offload builds the APK and publishes it as a pre-release tagged
+# v<versionName>-gpu-offload.<run number>, created by this workflow.
 on:
   push:
-    tags: ["v*-gpu-offload*"]
+    branches: ["release/gpu-offload"]
   workflow_dispatch:
 
 permissions:
@@ -45,9 +47,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${GITHUB_REF_NAME}"
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          tag="v${version}-gpu-offload.${GITHUB_RUN_NUMBER}"
           apk="Agora-${tag#v}-arm64.apk"
           cp app/build/outputs/apk/fdroid/release/app-fdroid-release.apk "$apk"
-          gh release create "$tag" "$apk" --prerelease \
+          gh release create "$tag" "$apk" --prerelease --target "$GITHUB_SHA" \
             --title "Agora ${tag#v} (unofficial)" \
             --notes "Unofficial Agora build with opt-in GPU offload for local inference: Settings, Local, GPU Offload (Off / 4-48 layers / All, Vulkan, CPU fallback). arm64-v8a, F-Droid flavor, debug-signed: it will not install over the official app. SHA-256: $(sha256sum "$apk" | cut -d' ' -f1)"
