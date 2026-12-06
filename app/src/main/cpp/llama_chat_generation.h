@@ -26,6 +26,12 @@ int32_t decode_in_active_slot(
 
 bool evict_parked_slot(ChatHandle * handle);
 
+// Prefill chunk length from `offset`, ending early at a planned checkpoint position.
+int32_t prefill_chunk_size(ChatHandle * handle, size_t offset, size_t prompt_size, int32_t n_batch);
+
+// Call after each prefill chunk joins the ledger: snapshots recurrent state at planned positions.
+void checkpoint_after_chunk(ChatHandle * handle);
+
 // Prompts whose cold read processed at least this many tokens are saved to the disk cache.
 static constexpr int32_t PROMPT_CACHE_MIN_TOKENS = 256;
 
