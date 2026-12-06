@@ -21,6 +21,7 @@ internal sealed interface LocalModelIdentity {
         val nCtx: Int,
         val nThreads: Int,
         val kvCacheType: String,
+        val gpuLayers: Int,
     ) : LocalModelIdentity
 
     data class Embedding(
@@ -137,16 +138,19 @@ internal object LocalModelRuntime {
         nCtx: Int,
         nThreads: Int,
         kvCacheType: String,
+        gpuLayers: Int,
         block: suspend (LlamaChatEngine) -> Unit,
     ): Boolean = tasks.run {
         if (nativeBackendDirectory == null) return@run false
-        val identity = LocalModelIdentity.Chat(canonicalize(modelPath), nCtx, nThreads, kvCacheType)
+        val identity = LocalModelIdentity.Chat(canonicalize(modelPath), nCtx, nThreads, kvCacheType, gpuLayers)
         val current = resident
         val engine = if (current is Resident.Chat && current.identity == identity) {
             current.engine
         } else {
             unloadResident()
-            val loaded = LlamaChatEngine(identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType)
+            val loaded = LlamaChatEngine(
+                identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType, identity.gpuLayers,
+            )
             if (!loaded.load()) {
                 loaded.close()
                 return@run false

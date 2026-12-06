@@ -108,6 +108,7 @@ class LlamaChatEngine(
     val nCtx: Int = 2048,
     val nThreads: Int = com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS,
     val kvCacheType: String = com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE,
+    val gpuLayers: Int = com.newoether.agora.data.DEFAULT_LOCAL_GPU_LAYERS,
 ) : Closeable {
     companion object {
         private const val TAG = "LlamaChatEngine"
@@ -124,7 +125,9 @@ class LlamaChatEngine(
     private var loadedMmprojPath: String? = null
     private val lock = ReentrantReadWriteLock()
 
-    private external fun nativeChatLoadModel(path: String, nCtx: Int, nThreads: Int, kvCacheType: String): Long
+    private external fun nativeChatLoadModel(
+        path: String, nCtx: Int, nThreads: Int, kvCacheType: String, gpuLayers: Int,
+    ): Long
     private external fun nativeChatGetTemplate(handle: Long): String?
     private external fun nativeChatApplyTemplate(
         handle: Long,
@@ -149,9 +152,9 @@ class LlamaChatEngine(
 
     fun isLoaded(): Boolean = nativeHandle != 0L
 
-    fun matches(path: String, contextSize: Int, threads: Int, kvType: String): Boolean =
+    fun matches(path: String, contextSize: Int, threads: Int, kvType: String, layers: Int): Boolean =
         nativeHandle != 0L && modelPath == path && nCtx == contextSize &&
-            nThreads == threads && kvCacheType == kvType
+            nThreads == threads && kvCacheType == kvType && gpuLayers == layers
 
     fun load(): Boolean {
         if (!File(modelPath).exists()) {
@@ -160,12 +163,12 @@ class LlamaChatEngine(
         }
         lock.writeLock().lock()
         try {
-            nativeHandle = nativeChatLoadModel(modelPath, nCtx, nThreads, kvCacheType)
+            nativeHandle = nativeChatLoadModel(modelPath, nCtx, nThreads, kvCacheType, gpuLayers)
             if (nativeHandle == 0L) {
                 DebugLog.e(TAG, "Failed to load model")
                 return false
             }
-            DebugLog.d(TAG, "Model loaded, nCtx=$nCtx, threads=$nThreads, kv=$kvCacheType")
+            DebugLog.d(TAG, "Model loaded, nCtx=$nCtx, threads=$nThreads, kv=$kvCacheType, gpuLayers=$gpuLayers")
             return true
         } finally {
             lock.writeLock().unlock()

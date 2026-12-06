@@ -4,16 +4,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
+import com.newoether.agora.data.LOCAL_GPU_LAYERS_ALL
+import com.newoether.agora.data.LOCAL_GPU_LAYER_PRESETS
 import com.newoether.agora.data.LOCAL_INFERENCE_THREAD_PRESETS
 import com.newoether.agora.data.LOCAL_KV_CACHE_TYPES
 import com.newoether.agora.ui.common.PersistedSliderFeedbackGate
@@ -26,8 +30,12 @@ import kotlin.math.roundToInt
 internal fun LocalInferenceThreadsSlider(
     value: Int,
     onValueChange: (Int) -> Unit,
+    presets: IntArray = LOCAL_INFERENCE_THREAD_PRESETS,
+    titleRes: Int = R.string.local_inference_threads,
+    descriptionRes: Int = R.string.local_inference_threads_desc,
+    icon: ImageVector = Icons.Rounded.Speed,
+    valueLabel: @Composable (Int) -> String = { "$it" },
 ) {
-    val presets = LOCAL_INFERENCE_THREAD_PRESETS
     fun indexOfNearest(candidate: Int): Int = presets.indices.minByOrNull {
         abs(presets[it] - candidate)
     } ?: 0
@@ -55,7 +63,7 @@ internal fun LocalInferenceThreadsSlider(
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
-                Icons.Rounded.Speed,
+                icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 2.dp),
@@ -64,7 +72,7 @@ internal fun LocalInferenceThreadsSlider(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(R.string.local_inference_threads),
+                        text = stringResource(titleRes),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.Medium,
                         ),
@@ -72,14 +80,14 @@ internal fun LocalInferenceThreadsSlider(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "$selectedThreads",
+                        text = valueLabel(selectedThreads),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = stringResource(R.string.local_inference_threads_desc),
+                    text = stringResource(descriptionRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -159,6 +167,30 @@ internal fun LocalKvCacheTypeItem(
                         )
                     }
                 }
+            }
+        },
+    )
+}
+
+@Composable
+internal fun LocalGpuLayersSlider(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    val off = stringResource(R.string.local_gpu_layers_off)
+    val all = stringResource(R.string.local_gpu_layers_all)
+    LocalInferenceThreadsSlider(
+        value = value,
+        onValueChange = onValueChange,
+        presets = LOCAL_GPU_LAYER_PRESETS,
+        titleRes = R.string.local_gpu_layers,
+        descriptionRes = R.string.local_gpu_layers_desc,
+        icon = Icons.Rounded.DeveloperBoard,
+        valueLabel = {
+            when (it) {
+                0 -> off
+                LOCAL_GPU_LAYERS_ALL -> all
+                else -> "$it"
             }
         },
     )

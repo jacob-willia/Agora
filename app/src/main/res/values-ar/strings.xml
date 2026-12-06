@@ -822,6 +822,10 @@
     <string name="local_inference_threads_desc">المزيد من الخيوط يسرّع معالجة الموجه، لكنه قد يبطئ توليد الرموز على الرقائق غير المتجانسة. يُطبق عند التحميل التالي للنموذج</string>
     <string name="local_kv_cache_type">دقة ذاكرة KV المؤقتة</string>
     <string name="local_kv_cache_type_desc">Q8_0 يقلص ذاكرة التخزين المؤقت إلى النصف مع فقدان جودة ضئيل؛ Q4_0 يوفر أكثر لكنه قد يضر بجودة السياق الطويل. يُطبق عند التحميل التالي للنموذج</string>
+    <string name="local_gpu_layers">تفريغ GPU</string>
+    <string name="local_gpu_layers_desc">عدد الطبقات التي تعمل على GPU ‏(Vulkan). الإيقاف يُبقي الاستدلال على CPU؛ والحد الأدنى يوفّر ذاكرة GPU. يعود إلى CPU عند عدم توفر GPU متوافق. يُطبَّق عند تحميل النموذج التالي</string>
+    <string name="local_gpu_layers_off">إيقاف</string>
+    <string name="local_gpu_layers_all">الكل</string>
     <string name="learn_more">معرفة المزيد...</string>
     <string name="local_model_limitations_title">قيود النماذج المحلية</string>
     <string name="local_model_limitations_body">تكون النماذج المحلية محدودة بالذاكرة المتاحة على الأجهزة المحمولة. ويُعد حجم السياق أحد القيود الرئيسية. غالبًا ما يتضمن السياق مطالبة النظام وتعريفات الأدوات أو الدوال والمهارات. لتقليل استخدام السياق الأولي، افتح قائمة النقاط الثلاث بجوار محدد النموذج وفعّل وضع السياق المنخفض.</string>

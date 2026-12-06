@@ -364,6 +364,10 @@
     <string name="local_inference_threads_desc">More threads speed up prompt processing, but can slow token generation on heterogeneous chips. Applies on the next model load</string>
     <string name="local_kv_cache_type">KV Cache Precision</string>
     <string name="local_kv_cache_type_desc">Q8_0 halves cache memory with negligible quality loss; Q4_0 saves more but can hurt long-context quality. Applies on the next model load</string>
+    <string name="local_gpu_layers">GPU Offload</string>
+    <string name="local_gpu_layers_desc">Layers to run on the GPU (Vulkan). Off keeps inference on the CPU; a lower limit saves GPU memory. Falls back to the CPU without a compatible GPU. Applies on the next model load</string>
+    <string name="local_gpu_layers_off">Off</string>
+    <string name="local_gpu_layers_all">All</string>
     <string name="local_model_idle_retention">Model Idle Retention</string>
     <string name="local_model_idle_retention_desc">How long to keep an idle local model in memory before unloading it</string>
     <string name="local_model_idle_retention_immediate">Immediate</string>

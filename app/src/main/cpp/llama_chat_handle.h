@@ -16,6 +16,7 @@ struct ChatHandle {
     common_chat_templates_ptr chat_templates;
     std::string path;
     int32_t n_ctx = 0;
+    bool gpu_offload = false;  // mirrors the GPU layer setting; the mmproj follows it
     std::atomic<bool> cancelled{false};
     std::vector<llama_token> decoded_tokens;
     mtmd_context * mtmd_ctx = nullptr;  // multimodal context (for vision models)

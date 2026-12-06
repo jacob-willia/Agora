@@ -23,7 +23,19 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
 set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
 set(GGML_CPU_KLEIDIAI ON CACHE BOOL "" FORCE)
-set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+# Vulkan is a dynamically loaded backend (GGML_BACKEND_DL). Its library is renamed so
+# ggml_backend_load_all_from_path skips it; llama_jni.cpp loads it only once GPU offload is enabled. glslc ships with the NDK; vulkan.hpp comes from the pinned Vulkan-Headers submodule.
+set(GGML_VULKAN ON CACHE BOOL "" FORCE)
+set(VULKAN_HEADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../thirdparty/Vulkan-Headers/include")
+get_filename_component(VULKAN_HEADERS_DIR "${VULKAN_HEADERS_DIR}" REALPATH)
+file(GLOB _agora_ndk_glslc "${ANDROID_NDK}/shader-tools/*/glslc")
+set(Vulkan_GLSLC_EXECUTABLE "${_agora_ndk_glslc}" CACHE FILEPATH "" FORCE)
+set(Vulkan_INCLUDE_DIR "${VULKAN_HEADERS_DIR}" CACHE PATH "" FORCE)
+# ggml-vulkan needs Vulkan 1.1 entry points, which Android's libvulkan exports from API 28. On older
+# devices the on-demand dlopen fails and local inference stays on the CPU.
+string(REPLACE "arm64-v8a" "aarch64" _agora_vk_arch "${ANDROID_ABI}")
+file(GLOB _agora_vk_lib "${ANDROID_NDK}/toolchains/llvm/prebuilt/*/sysroot/usr/lib/${_agora_vk_arch}-linux-android/28/libvulkan.so")
+set(Vulkan_LIBRARY "${_agora_vk_lib}" CACHE FILEPATH "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(${LLAMA_CPP_DIR} ${CMAKE_CURRENT_BINARY_DIR}/llama)
@@ -72,6 +84,14 @@ if(TARGET llama-mtmd-debug)
 endif()
 
 target_compile_definitions(ggml-base PRIVATE GGML_COMMIT="unknown")
+target_include_directories(ggml-vulkan BEFORE PRIVATE
+    ${VULKAN_HEADERS_DIR}
+    ${ANDROID_NDK}/sources/third_party/shaderc/third_party/spirv-tools/external/spirv-headers/include
+)
+set_target_properties(ggml-vulkan PROPERTIES
+    OUTPUT_NAME agora_ggml_vulkan
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
+)
 
 # Build llama JNI wrapper
 add_library(agora_llama SHARED

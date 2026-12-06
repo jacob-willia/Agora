@@ -21,6 +21,15 @@ internal val LOCAL_KV_CACHE_TYPES = listOf(
     com.newoether.agora.util.Constants.KV_CACHE_TYPE_Q4_0,
 )
 
+// GPU offload is opt-in: 0 keeps everything on the CPU, a preset caps how many layers go to the GPU
+// (Vulkan), and LOCAL_GPU_LAYERS_ALL offloads every layer.
+internal const val LOCAL_GPU_LAYERS_ALL = 999
+internal const val DEFAULT_LOCAL_GPU_LAYERS = 0
+internal val LOCAL_GPU_LAYER_PRESETS = intArrayOf(0, 4, 8, 16, 24, 32, 48, LOCAL_GPU_LAYERS_ALL)
+
+internal fun normalizeLocalGpuLayers(value: Int?): Int =
+    value?.takeIf { it in LOCAL_GPU_LAYER_PRESETS } ?: DEFAULT_LOCAL_GPU_LAYERS
+
 internal fun normalizeLocalModelIdleRetentionMinutes(value: Int?): Int =
     value?.takeIf { it in LOCAL_MODEL_IDLE_RETENTION_PRESETS }
         ?: DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES

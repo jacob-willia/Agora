@@ -27,6 +27,15 @@ struct LlamaHandle {
     bool is_encoder       = false;
 };
 
+static std::string g_backend_dir;
+
+// Loads the Vulkan backend on first use, so the GPU driver is never touched while offload is off.
+bool agora_ensure_gpu_backend() {
+    static const bool loaded = !g_backend_dir.empty() &&
+        ggml_backend_load((g_backend_dir + "/libagora_ggml_vulkan.so").c_str()) != nullptr;
+    return loaded;
+}
+
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
@@ -38,6 +47,7 @@ Java_com_newoether_agora_api_LlamaEngine_nativeInitializeBackends(
     if (!read_java_path(env, native_library_dir, directory)) return JNI_FALSE;
 
     ggml_backend_load_all_from_path(directory.c_str());
+    g_backend_dir = directory;
 
     if (!ggml_backend_reg_by_name("CPU")) {
         LOGE("No compatible CPU backend was loaded");
@@ -61,6 +71,10 @@ Java_com_newoether_agora_api_LlamaEngine_nativeLoadModel(
 
     // Load model
     llama_model_params model_params = llama_model_default_params();
+    // Embeddings stay on the CPU: llama.cpp otherwise offloads to any loaded GPU backend.
+    ggml_backend_dev_t cpu_only_devices[] = { nullptr };
+    model_params.n_gpu_layers = 0;
+    model_params.devices = cpu_only_devices;
     handle->model = llama_model_load_from_file(path_str.c_str(), model_params);
 
     if (!handle->model) {

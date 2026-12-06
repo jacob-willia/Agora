@@ -12,6 +12,7 @@ import com.newoether.agora.data.DEFAULT_CONTEXT_COMPACT_RETAIN_COUNT
 import com.newoether.agora.data.DEFAULT_CONTEXT_COMPACT_THRESHOLD_PERCENT
 import com.newoether.agora.data.DEFAULT_DYNAMIC_COLOR
 import com.newoether.agora.data.DEFAULT_LOCAL_INFERENCE_THREADS
+import com.newoether.agora.data.DEFAULT_LOCAL_GPU_LAYERS
 import com.newoether.agora.data.DEFAULT_LOCAL_KV_CACHE_TYPE
 import com.newoether.agora.data.DEFAULT_LOCAL_MODEL_IDLE_RETENTION_MINUTES
 import com.newoether.agora.data.DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED
@@ -258,6 +259,7 @@ class SettingsRepository(
     val localLowContextModeEnabled: StateFlow<Boolean> = publication.hot(settingsManager.localLowContextModeEnabled, DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED)
     val localInferenceThreads: StateFlow<Int> = publication.hot(settingsManager.localInferenceThreads, DEFAULT_LOCAL_INFERENCE_THREADS)
     val localKvCacheType: StateFlow<String> = publication.hot(settingsManager.localKvCacheType, DEFAULT_LOCAL_KV_CACHE_TYPE)
+    val localGpuLayers: StateFlow<Int> = publication.hot(settingsManager.localInferenceStore.gpuLayers, DEFAULT_LOCAL_GPU_LAYERS)
     val localToolIncapableModels: StateFlow<Set<String>> = publication.hot(settingsManager.localToolIncapableModels, emptySet())
 
     /** Called by the local provider when a template silently drops offered tools. */
@@ -777,6 +779,7 @@ class SettingsRepository(
     }
     fun setLocalInferenceThreads(threads: Int) = scope.launch { settingsManager.saveLocalInferenceThreads(threads) }
     fun setLocalKvCacheType(type: String) = scope.launch { settingsManager.saveLocalKvCacheType(type) }
+    fun setLocalGpuLayers(layers: Int) = scope.launch { settingsManager.localInferenceStore.saveGpuLayers(layers) }
     suspend fun saveEmbeddingModels(models: List<EmbeddingModelConfig>) = settingsManager.saveEmbeddingModels(models)
     suspend fun setActiveEmbeddingModelId(id: String) = settingsManager.setActiveEmbeddingModelId(id)
     suspend fun saveAutoBackupEnabled(enabled: Boolean) = settingsManager.saveAutoBackupEnabled(enabled)

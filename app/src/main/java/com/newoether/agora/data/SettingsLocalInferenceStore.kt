@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * Owns local llama.cpp inference tuning: worker thread count and KV cache precision. Both are
- * load-time parameters, so a change rebuilds the resident model on the next local request.
+ * Owns local llama.cpp inference tuning: worker thread count, KV cache precision and GPU layer
+ * offload. All are load-time parameters, so a change rebuilds the resident model on the next local request.
  */
 internal class SettingsLocalInferenceStore(private val dataStore: DataStore<Preferences>) {
     val inferenceThreads: Flow<Int> = dataStore.data.map {
@@ -18,11 +18,19 @@ internal class SettingsLocalInferenceStore(private val dataStore: DataStore<Pref
         normalizeLocalKvCacheType(it[LOCAL_KV_CACHE_TYPE])
     }
 
+    val gpuLayers: Flow<Int> = dataStore.data.map {
+        normalizeLocalGpuLayers(it[LOCAL_GPU_LAYERS])
+    }
+
     suspend fun saveInferenceThreads(threads: Int) {
         dataStore.edit { it[LOCAL_INFERENCE_THREADS] = normalizeLocalInferenceThreads(threads) }
     }
 
     suspend fun saveKvCacheType(type: String) {
         dataStore.edit { it[LOCAL_KV_CACHE_TYPE] = normalizeLocalKvCacheType(type) }
+    }
+
+    suspend fun saveGpuLayers(layers: Int) {
+        dataStore.edit { it[LOCAL_GPU_LAYERS] = normalizeLocalGpuLayers(layers) }
     }
 }

@@ -44,6 +44,8 @@ static bool abort_callback(void * data) {
     return handle->cancelled.load(std::memory_order_relaxed);
 }
 
+bool agora_ensure_gpu_backend();
+
 extern "C" {
 
 static ggml_type parse_kv_cache_type(const std::string & value) {
@@ -54,7 +56,8 @@ static ggml_type parse_kv_cache_type(const std::string & value) {
 
 JNIEXPORT jlong JNICALL
 Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
-    JNIEnv * env, jclass /*clazz*/, jstring path, jint n_ctx, jint n_threads_req, jstring kv_type) {
+    JNIEnv * env, jclass /*clazz*/, jstring path, jint n_ctx, jint n_threads_req, jstring kv_type,
+    jint n_gpu_layers) {
 
     std::string path_str;
     if (!read_java_path(env, path, path_str)) return 0;
@@ -69,6 +72,15 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
 
     const auto load_started = std::chrono::steady_clock::now();
     llama_model_params model_params = llama_model_default_params();
+    // GPU offload comes from Local settings: 0 keeps every layer on the CPU, larger values cap
+    // how many layers go to the GPU. Without a usable GPU backend llama.cpp stays on the CPU.
+    model_params.n_gpu_layers = std::max<int32_t>(0, n_gpu_layers);
+    // An empty device list also stops op offload, so "off" never touches the GPU.
+    ggml_backend_dev_t cpu_only_devices[] = { nullptr };
+    if (n_gpu_layers <= 0 || !agora_ensure_gpu_backend()) {
+        model_params.n_gpu_layers = 0;
+        model_params.devices = cpu_only_devices;
+    }
     const auto model_started = std::chrono::steady_clock::now();
     handle->model = llama_model_load_from_file(path_str.c_str(), model_params);
     const auto model_finished = std::chrono::steady_clock::now();
@@ -81,6 +93,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadModel(
 
     handle->vocab = llama_model_get_vocab(handle->model);
     handle->n_ctx = n_ctx;
+    handle->gpu_offload = model_params.n_gpu_layers > 0;
 
     try {
         handle->chat_templates = common_chat_templates_init(handle->model, "");
@@ -409,7 +422,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadMmproj(
     if (!read_java_path(env, mmproj_path, mmproj_str)) return JNI_FALSE;
 
     mtmd_context_params params = mtmd_context_params_default();
-    params.use_gpu = false;
+    params.use_gpu = handle->gpu_offload;
     params.n_threads = 4;
     params.print_timings = false;
 

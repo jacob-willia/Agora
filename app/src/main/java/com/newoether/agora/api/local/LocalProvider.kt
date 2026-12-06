@@ -82,6 +82,7 @@ class LocalProvider(
             nCtx = modelConfig.nCtx,
             nThreads = settings.localInferenceThreads.first(),
             kvCacheType = settings.localKvCacheType.first(),
+            gpuLayers = settings.localGpuLayers.first(),
         ) { engine ->
 
         // Build template messages, collecting images per-message with <__media__> markers

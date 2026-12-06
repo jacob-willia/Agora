@@ -822,6 +822,10 @@
     <string name="local_inference_threads_desc">Plus de threads accélèrent le traitement du prompt, mais peuvent ralentir la génération de tokens sur les puces hétérogènes. Appliqué au prochain chargement du modèle</string>
     <string name="local_kv_cache_type">Précision du cache KV</string>
     <string name="local_kv_cache_type_desc">Q8_0 réduit de moitié la mémoire du cache avec une perte de qualité négligeable ; Q4_0 économise davantage, mais peut dégrader la qualité sur les longs contextes. Appliqué au prochain chargement du modèle</string>
+    <string name="local_gpu_layers">Déchargement GPU</string>
+    <string name="local_gpu_layers_desc">Couches exécutées sur le GPU (Vulkan). Désactivé garde l’inférence sur le CPU ; une limite plus basse économise la mémoire GPU. Sans GPU compatible, le CPU est utilisé. S’applique au prochain chargement du modèle</string>
+    <string name="local_gpu_layers_off">Non</string>
+    <string name="local_gpu_layers_all">Toutes</string>
     <string name="learn_more">En savoir plus...</string>
     <string name="local_model_limitations_title">Limites des modèles locaux</string>
     <string name="local_model_limitations_body">Les modèles locaux sont limités par la mémoire disponible sur les appareils mobiles. La taille du contexte est l’une des principales contraintes. Le contexte comprend souvent le prompt système, les définitions d’outils ou de fonctions et les compétences. Pour réduire l’utilisation initiale du contexte, ouvrez le menu à trois points près du sélecteur de modèle et activez le mode à faible contexte.</string>

@@ -88,6 +88,7 @@ private fun LocalProviderSettingsList(
         viewModel.settings.localLowContextModeEnabled.collectAsState()
     val localInferenceThreads by viewModel.settings.localInferenceThreads.collectAsState()
     val localKvCacheType by viewModel.settings.localKvCacheType.collectAsState()
+    val localGpuLayers by viewModel.settings.localGpuLayers.collectAsState()
     val showDocFab by viewModel.settings.showDocumentationFab.collectAsState()
 
     var showDeleteModelConfirm by remember { mutableStateOf<LocalChatModelConfig?>(null) }
@@ -236,6 +237,12 @@ private fun LocalProviderSettingsList(
                             LocalKvCacheTypeItem(
                                 value = localKvCacheType,
                                 onValueChange = viewModel.settings::setLocalKvCacheType,
+                            )
+                        },
+                        {
+                            LocalGpuLayersSlider(
+                                value = localGpuLayers,
+                                onValueChange = viewModel.settings::setLocalGpuLayers,
                             )
                         },
                     ),

@@ -822,6 +822,10 @@
     <string name="local_inference_threads_desc">스레드가 많을수록 프롬프트 처리는 빨라지지만, 이기종 칩에서는 토큰 생성이 느려질 수 있습니다. 다음 모델 로드부터 적용됩니다</string>
     <string name="local_kv_cache_type">KV 캐시 정밀도</string>
     <string name="local_kv_cache_type_desc">Q8_0은 캐시 메모리를 절반으로 줄이고 품질 손실이 거의 없습니다. Q4_0은 더 절약하지만 긴 컨텍스트 품질이 저하될 수 있습니다. 다음 모델 로드부터 적용됩니다</string>
+    <string name="local_gpu_layers">GPU 오프로드</string>
+    <string name="local_gpu_layers_desc">GPU(Vulkan)에서 실행할 레이어 수입니다. 끄면 CPU로 추론하며, 한도를 낮추면 GPU 메모리를 절약합니다. 호환 GPU가 없으면 CPU를 사용합니다. 다음 모델 로드 시 적용됩니다</string>
+    <string name="local_gpu_layers_off">끔</string>
+    <string name="local_gpu_layers_all">전체</string>
     <string name="learn_more">자세히 알아보기...</string>
     <string name="local_model_limitations_title">로컬 모델의 제한</string>
     <string name="local_model_limitations_body">로컬 모델은 모바일 기기에서 사용할 수 있는 메모리의 제약을 받습니다. 컨텍스트 크기는 주요 제한 중 하나입니다. 컨텍스트에는 보통 시스템 프롬프트, 도구 또는 함수 정의, 스킬이 포함됩니다. 초기 컨텍스트 사용량을 줄이려면 모델 선택기 옆의 점 3개 메뉴를 열고 낮은 컨텍스트 모드를 사용하세요.</string>

@@ -293,7 +293,7 @@ class LocalLlamaOwnershipSourceContractTest {
         val runtime = mainSource("com/newoether/agora/api/LocalModelRuntime.kt")
         val embeddingNative = mainCppSource("llama_jni.cpp")
         val chatSwitch = runtime.indexOf("unloadResident()")
-        val chatLoad = runtime.indexOf("LlamaChatEngine(identity.canonicalPath, identity.nCtx, identity.nThreads, identity.kvCacheType)")
+        val chatLoad = runtime.indexOf("identity.kvCacheType, identity.gpuLayers,")
         val chatFailure = runtime.indexOf("if (!loaded.load())", chatLoad)
         val chatInstall = runtime.indexOf("resident = Resident.Chat", chatFailure)
         val embeddingSwitch = runtime.indexOf("unloadResident()", chatSwitch + 1)
@@ -387,7 +387,7 @@ class LocalLlamaOwnershipSourceContractTest {
             "set(GGML_BACKEND_DL ON CACHE BOOL \"\" FORCE)",
             "set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL \"\" FORCE)",
             "set(GGML_CPU_KLEIDIAI ON CACHE BOOL \"\" FORCE)",
-            "set(GGML_VULKAN OFF CACHE BOOL \"\" FORCE)",
+            "set(GGML_VULKAN ON CACHE BOOL \"\" FORCE)",
             "set(GGML_OPENMP OFF CACHE BOOL \"\" FORCE)",
         ).forEach { assertTrue(cmake.contains(it)) }
         listOf(
