@@ -28,6 +28,27 @@ jobs:
         with:
           packages: "platform-tools ndk;28.2.13676358"
 
+      # A fixed key keeps every release installable as an update; publishing without it would ship
+      # a build signed with a throwaway debug key that cannot update the installed app.
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add the KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          cat >> local.properties <<EOF
+          storeFile=$RUNNER_TEMP/release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Fetch sherpa-onnx AAR
@@ -51,6 +72,9 @@ jobs:
           tag="v${version}-gpu-offload.${GITHUB_RUN_NUMBER}"
           apk="Agora-${tag#v}-arm64.apk"
           cp app/build/outputs/apk/fdroid/release/app-fdroid-release.apk "$apk"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Signing certificate SHA-256: $cert"
           gh release create "$tag" "$apk" --prerelease --target "$GITHUB_SHA" \
             --title "Agora ${tag#v} (unofficial)" \
-            --notes "Unofficial Agora build with opt-in GPU offload for local inference: Settings, Local, GPU Offload (Off / 4-48 layers / All, Vulkan, CPU fallback). arm64-v8a, F-Droid flavor, debug-signed: it will not install over the official app. SHA-256: $(sha256sum "$apk" | cut -d' ' -f1)"
+            --notes "Unofficial Agora build with opt-in GPU offload for local inference: Settings, Local, GPU Offload (Off / 4-48 layers / All, Vulkan, CPU fallback). arm64-v8a, F-Droid flavor, signed with the fork's own key (certificate SHA-256 $cert): it updates earlier fork builds but not the official app. APK SHA-256: $(sha256sum "$apk" | cut -d' ' -f1)"
